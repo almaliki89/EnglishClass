@@ -21,6 +21,7 @@ import {
 import { INITIAL_STUDENT_STATE } from '../utils/storage';
 
 const STUDENT_SESSION_KEY = 'orbit_student_profile_session_v1';
+const LAST_STUDENT_PROFILE_KEY = 'orbit_last_student_profile_v1';
 const VALID_GRADES: readonly EducationalGrade[] = [
   'third-intermediate',
   'fourth-preparatory',
@@ -46,9 +47,12 @@ export interface StudentRegistrationInput {
 
 interface AuthContextType {
   user: AppUser | null;
+  lastProfile: AppUser | null;
   loading: boolean;
   syncStatus: 'synced' | 'saving' | 'offline' | 'error';
   registerStudent: (profile: StudentRegistrationInput) => Promise<AppUser>;
+  continueAsLastStudent: () => Promise<AppUser>;
+  clearLastStudent: () => void;
   logout: () => Promise<void>;
   saveStudentToCloud: (state: StudentState) => Promise<void>;
   loadStudentFromCloud: (uid: string) => Promise<StudentState | null>;
@@ -99,11 +103,9 @@ function createStudentId(): string {
   return `student-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function readStoredStudentSession(): AppUser | null {
-  if (typeof window === 'undefined') return null;
+function parseStoredProfile(raw: string | null): AppUser | null {
+  if (!raw) return null;
   try {
-    const raw = window.localStorage.getItem(STUDENT_SESSION_KEY);
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AppUser>;
     if (!parsed || typeof parsed !== 'object') return null;
 
@@ -135,15 +137,24 @@ function readStoredStudentSession(): AppUser | null {
   }
 }
 
-function persistStudentSession(session: AppUser | null): void {
+function readStoredProfileByKey(key: string): AppUser | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return parseStoredProfile(window.localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function persistProfileByKey(key: string, session: AppUser | null): void {
   if (typeof window === 'undefined') return;
   try {
     if (!session) {
-      window.localStorage.removeItem(STUDENT_SESSION_KEY);
+      window.localStorage.removeItem(key);
       return;
     }
     window.localStorage.setItem(
-      STUDENT_SESSION_KEY,
+      key,
       JSON.stringify({
         uid: session.uid,
         displayName: session.displayName,
@@ -153,8 +164,24 @@ function persistStudentSession(session: AppUser | null): void {
       })
     );
   } catch (error) {
-    console.warn('Could not persist local student session:', getErrorMessage(error));
+    console.warn('Could not persist local student profile:', getErrorMessage(error));
   }
+}
+
+function readStoredStudentSession(): AppUser | null {
+  return readStoredProfileByKey(STUDENT_SESSION_KEY);
+}
+
+function persistStudentSession(session: AppUser | null): void {
+  persistProfileByKey(STUDENT_SESSION_KEY, session);
+}
+
+function readLastStudentProfile(): AppUser | null {
+  return readStoredProfileByKey(LAST_STUDENT_PROFILE_KEY);
+}
+
+function persistLastStudentProfile(profile: AppUser | null): void {
+  persistProfileByKey(LAST_STUDENT_PROFILE_KEY, profile);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -183,6 +210,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
     return readStoredStudentSession();
+  });
+  const [lastProfile, setLastProfile] = useState<AppUser | null>(() => {
+    if (isE2EMode || forceSignedOutPreview) {
+      return null;
+    }
+    return readLastStudentProfile();
   });
   const [loading, setLoading] = useState<boolean>(false);
   const [syncStatus, setSyncStatus] = useState<'synced' | 'saving' | 'offline' | 'error'>(
@@ -236,13 +269,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     persistStudentSession(sessionUser);
+    persistLastStudentProfile(sessionUser);
+    setLastProfile(sessionUser);
     setUser(sessionUser);
     setSyncStatus('offline');
     return sessionUser;
   };
 
-  // Logout clears the active student session and returns to the Name + School + Grade gate.
+  const continueAsLastStudent = async (): Promise<AppUser> => {
+    const candidate = lastProfile || readLastStudentProfile();
+    if (!candidate) {
+      throw new Error('لا توجد بيانات طالب محفوظة. يرجى إدخال الاسم والمدرسة والصف.');
+    }
+    return registerStudent({
+      name: candidate.displayName,
+      schoolName: candidate.schoolName || '',
+      selectedGrade: candidate.selectedGrade || 'sixth-preparatory',
+    });
+  };
+
+  const clearLastStudent = () => {
+    persistLastStudentProfile(null);
+    setLastProfile(null);
+  };
+
+  // Logout clears the active student session while keeping the last profile
+  // available for one-tap re-entry on the same device.
   const logout = async () => {
+    const current = user;
     try {
       if (auth.currentUser) {
         await firebaseSignOut(auth);
@@ -250,6 +304,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error: unknown) {
       console.error('Logout error:', getErrorMessage(error));
     } finally {
+      if (current && current.displayName && current.schoolName && isValidGrade(current.selectedGrade)) {
+        const savedProfile: AppUser = {
+          uid: current.uid,
+          displayName: normalizeText(current.displayName),
+          schoolName: normalizeText(current.schoolName),
+          selectedGrade: current.selectedGrade,
+          authProvider: 'student-profile',
+        };
+        persistLastStudentProfile(savedProfile);
+        setLastProfile(savedProfile);
+      }
       persistStudentSession(null);
       setUser(null);
       setSyncStatus('offline');
@@ -449,9 +514,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
+        lastProfile,
         loading,
         syncStatus,
         registerStudent,
+        continueAsLastStudent,
+        clearLastStudent,
         logout,
         saveStudentToCloud,
         loadStudentFromCloud,

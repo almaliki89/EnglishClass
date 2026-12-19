@@ -9,6 +9,8 @@ import {
   AlertCircle,
   Loader2,
   Sparkles,
+  ArrowLeft,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { MentorPortrait } from './common/MentorPortrait';
@@ -20,13 +22,34 @@ interface AuthGateProps {
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({ onSuccessfulAuth }) => {
-  const { registerStudent } = useAuth();
+  const { registerStudent, lastProfile, continueAsLastStudent, clearLastStudent } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [selectedGrade, setSelectedGrade] = useState<EducationalGrade>('sixth-preparatory');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleContinueAsLast = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const session = await continueAsLastStudent();
+      onSuccessfulAuth?.(
+        session.displayName,
+        session.selectedGrade || 'sixth-preparatory',
+        session.schoolName || ''
+      );
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'تعذر استعادة بيانات الطالب. يرجى إدخال البيانات من جديد.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -128,12 +151,55 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onSuccessfulAuth }) => {
         </section>
 
         <section className="lg:col-span-7 bg-surface border-4 border-ink p-6 sm:p-8 shadow-brutal-hero flex flex-col justify-center">
-          <div className="mb-6">
+          <div className="mb-5">
             <h2 className="text-xl sm:text-2xl font-black">تسجيل الطالب في ORBIT</h2>
             <p className="text-xs sm:text-sm font-bold text-ink/65 mt-1.5">
               أدخل اسمك ومدرستك واختر صفك الدراسي للبدء مباشرة. يُحفظ تقدمك على هذا الجهاز.
             </p>
           </div>
+
+          {lastProfile && (
+            <div
+              id="quick-return-card"
+              className="mb-5 p-4 bg-yellow/35 border-2 border-ink shadow-brutal-callout space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-black text-cobalt">العودة السريعة</p>
+                  <p className="text-base font-black text-ink break-words mt-0.5">
+                    {lastProfile.displayName}
+                  </p>
+                  <p className="text-xs font-bold text-ink/75 mt-0.5">
+                    {lastProfile.schoolName} · {ALL_GRADES_META[lastProfile.selectedGrade || 'sixth-preparatory'].nameAr}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearLastStudent}
+                  aria-label="حذف البيانات المحفوظة"
+                  title="حذف البيانات المحفوظة"
+                  className="p-2 bg-surface hover:bg-coral border-2 border-ink text-ink shrink-0 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                id="quick-continue-btn"
+                disabled={loading}
+                onClick={handleContinueAsLast}
+                className="w-full py-3 bg-cobalt hover:bg-cobalt-hover text-surface font-black text-sm border-2 border-ink shadow-brutal-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <span>المتابعة كـ {lastProfile.displayName}</span>
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+              </button>
+              <div className="flex items-center gap-3 pt-1">
+                <div className="h-px bg-ink/30 flex-1" />
+                <span className="text-[11px] font-black text-ink/65">أو الدخول كطالب جديد</span>
+                <div className="h-px bg-ink/30 flex-1" />
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

@@ -461,7 +461,9 @@ What did archaeologists discover in Babylon in 1980? Answer: Ancient cuneiform t
 
     await logoutBtn.click();
 
-    // Logout returns to the Name + School + Grade registration screen.
+    // Logout returns to the Name + School + Grade registration screen with quick-return option.
+    await expect(page.locator('#quick-return-card')).toBeVisible();
+    await expect(page.locator('#quick-continue-btn')).toBeVisible();
     await expect(page.getByLabel('اسم الطالب')).toBeVisible();
     await expect(page.getByLabel('المدرسة')).toBeVisible();
     await expect(page.getByLabel('الصف الدراسي')).toBeVisible();
@@ -469,6 +471,10 @@ What did archaeologists discover in Babylon in 1980? Answer: Ancient cuneiform t
     await expect(page.getByLabel('رقم الهاتف العراقي')).toHaveCount(0);
     await expect(page.getByLabel('كلمة المرور')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /دخول سريع كزائر/ })).toHaveCount(0);
+
+    // One-tap return brings the student right back inside.
+    await page.locator('#quick-continue-btn').click();
+    await expect(page.locator('#logout-btn')).toBeVisible();
   });
 
 
