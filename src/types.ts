@@ -245,6 +245,7 @@ export interface UploadedMalzama {
 
 export interface StudentState {
   name: string;
+  schoolName?: string;
   xp: number;
   selectedGrade?: EducationalGrade;
   completedLessonIds: string[];

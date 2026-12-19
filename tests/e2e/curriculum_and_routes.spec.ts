@@ -382,37 +382,40 @@ What did archaeologists discover in Babylon in 1980? Answer: Ancient cuneiform t
     await expect(page.getByRole('heading', { name: 'رحلة التعلم خطوة بخطوة' })).toBeVisible();
   });
 
-  test('13. Unauthenticated students can use only Google or student-password access', async ({ page }) => {
+  test('13. Unauthenticated students register with name, school, and grade only', async ({ page }) => {
     await page.goto('/?forceSignedOut=true');
     await page.waitForLoadState('networkidle');
 
-    await expect(page.getByRole('button', { name: /المتابعة مباشرة بحساب Google/ })).toBeVisible();
-    // Returning-student login is the default and asks for phone + password only.
-    await expect(page.getByLabel('رقم الهاتف العراقي')).toBeVisible();
-    await expect(page.getByLabel('كلمة المرور')).toBeVisible();
-    await expect(page.getByLabel('اسم الطالب الثلاثي')).toHaveCount(0);
+    // Google, phone, password, governorate, email, and guest options must be absent.
+    await expect(page.getByRole('button', { name: /Google/i })).toHaveCount(0);
+    await expect(page.getByLabel('رقم الهاتف العراقي')).toHaveCount(0);
+    await expect(page.getByLabel('كلمة المرور')).toHaveCount(0);
     await expect(page.getByLabel('المحافظة')).toHaveCount(0);
-    await expect(page.getByLabel('اسم المدرسة')).toHaveCount(0);
-    await expect(page.getByLabel('الصف الدراسي')).toHaveCount(0);
+    await expect(page.getByLabel('البريد الإلكتروني')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /دخول سريع كزائر/ })).toHaveCount(0);
 
-    // Registration explicitly reveals the profile fields and grade selector.
-    await page.getByRole('button', { name: 'إنشاء حساب جديد' }).click();
-    await expect(page.getByLabel('اسم الطالب الثلاثي')).toBeVisible();
-    await expect(page.getByLabel('المحافظة')).toBeVisible();
-    await expect(page.getByLabel('اسم المدرسة')).toBeVisible();
+    // Only student name, school, and grade are shown.
+    await expect(page.getByLabel('اسم الطالب')).toBeVisible();
+    await expect(page.getByLabel('المدرسة')).toBeVisible();
     await expect(page.getByLabel('الصف الدراسي')).toBeVisible();
     await expect(page.getByLabel('الصف الدراسي')).toHaveValue('sixth-preparatory');
-    await expect(page.getByLabel('كلمة المرور')).toHaveAttribute('minLength', '8');
-    await expect(page.getByRole('button', { name: /إنشاء حساب الطالب/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /تسجيل الدخول وبدء الدراسة/ })).toBeVisible();
 
-    await expect(page.getByRole('button', { name: /دخول سريع كزائر/ })).toHaveCount(0);
-    await expect(page.getByLabel('البريد الإلكتروني')).toHaveCount(0);
-
-    // Direct deep links must still be guarded by the same two approved access methods.
+    // Direct deep links must still be guarded by the same simple registration gate.
     await page.goto('/grade/third-intermediate?forceSignedOut=true');
-    await expect(page.getByRole('button', { name: /المتابعة مباشرة بحساب Google/ })).toBeVisible();
-    await expect(page.getByLabel('رقم الهاتف العراقي')).toBeVisible();
-    await expect(page.getByLabel('اسم الطالب الثلاثي')).toHaveCount(0);
+    await expect(page.getByLabel('اسم الطالب')).toBeVisible();
+    await expect(page.getByLabel('المدرسة')).toBeVisible();
+    await expect(page.getByLabel('الصف الدراسي')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Google/i })).toHaveCount(0);
+    await expect(page.getByLabel('رقم الهاتف العراقي')).toHaveCount(0);
+    await expect(page.getByLabel('كلمة المرور')).toHaveCount(0);
+
+    // Submitting name, school, and grade enters the platform.
+    await page.getByLabel('اسم الطالب').fill('علي حيدر جاسم');
+    await page.getByLabel('المدرسة').fill('إعدادية البصرة للبنين');
+    await page.getByLabel('الصف الدراسي').selectOption('fourth-preparatory');
+    await page.getByRole('button', { name: /تسجيل الدخول وبدء الدراسة/ }).click();
+    await expect(page.locator('#logout-btn')).toBeVisible();
   });
 
   test('14. Mentor portrait renders cleanly across portal and interactive principles switch', async ({ page, request }) => {
@@ -458,12 +461,13 @@ What did archaeologists discover in Babylon in 1980? Answer: Ancient cuneiform t
 
     await logoutBtn.click();
 
-    // Logout returns to the same two-method access gate.
-    await expect(page.getByRole('button', { name: /المتابعة مباشرة بحساب Google/ })).toBeVisible();
-    await expect(page.getByLabel('رقم الهاتف العراقي')).toBeVisible();
-    await expect(page.getByLabel('كلمة المرور')).toBeVisible();
-    await expect(page.getByLabel('اسم الطالب الثلاثي')).toHaveCount(0);
-    await expect(page.getByLabel('الصف الدراسي')).toHaveCount(0);
+    // Logout returns to the Name + School + Grade registration screen.
+    await expect(page.getByLabel('اسم الطالب')).toBeVisible();
+    await expect(page.getByLabel('المدرسة')).toBeVisible();
+    await expect(page.getByLabel('الصف الدراسي')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Google/i })).toHaveCount(0);
+    await expect(page.getByLabel('رقم الهاتف العراقي')).toHaveCount(0);
+    await expect(page.getByLabel('كلمة المرور')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /دخول سريع كزائر/ })).toHaveCount(0);
   });
 

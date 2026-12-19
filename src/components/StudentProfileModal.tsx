@@ -93,7 +93,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
         {/* Content Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-6">
           
-          {/* Cloud Account Status Banner */}
+          {/* Student Session Status Banner */}
           <div className="p-4 bg-paper border-2 border-ink shadow-brutal-callout flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
               <div className={`w-10 h-10 border-2 border-ink shadow-brutal-sm flex items-center justify-center shrink-0 ${
@@ -103,19 +103,16 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-black text-ink break-all">
-                    {user ? `حساب سحابي مفعل: ${user.phoneNumber || user.email || user.displayName}` : 'حساب محلي (ضيف)'}
+                  <span className="text-xs font-black text-ink break-words">
+                    {user
+                      ? `الطالب: ${studentState.name || user.displayName}`
+                      : 'غير مسجل بعد'}
                   </span>
-                  {user && (
-                    <span className="text-[10px] bg-yellow text-ink border border-ink font-black px-1.5 py-0.2 shrink-0">
-                      SYNCED ✓
-                    </span>
-                  )}
                 </div>
                 <p className="text-[11px] text-ink/70 font-medium">
-                  {user 
-                    ? 'تقدمك ودرجاتك محفوظة بأمان في السحابة.' 
-                    : 'سجل حسابك الآن لتحفظ درجاتك ونقاطك وتفتحها من أي موبايل أو لابتوب.'}
+                  {studentState.schoolName || user?.schoolName
+                    ? `المدرسة: ${studentState.schoolName || user?.schoolName} · التقدم محفوظ على هذا الجهاز.`
+                    : 'تُحفظ بياناتك وتقدمك الدراسي محلياً في متصفحك.'}
                 </p>
               </div>
             </div>
@@ -178,6 +175,11 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     [تعديل]
                   </button>
                 </div>
+              )}
+              {(studentState.schoolName || user?.schoolName) && (
+                <p className="text-xs font-bold text-ink/75 mt-1">
+                  المدرسة: {studentState.schoolName || user?.schoolName}
+                </p>
               )}
               <div className="flex flex-col gap-2 mt-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -292,7 +294,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
 
           {/* Reset Progress Inline Confirmation */}
           <div className="pt-4 border-t-2 border-ink flex flex-wrap items-center justify-between gap-3 text-xs text-ink/70 font-mono">
-            <span>{user ? '● البيانات متزامنة سحابياً مع حسابك' : '○ البيانات محفوظة محلياً في متصفحك'}</span>
+            <span>{user && user.authProvider !== 'student-profile' ? '● البيانات متزامنة سحابياً مع حسابك' : '○ البيانات محفوظة محلياً في متصفحك'}</span>
             {confirmingReset ? (
               <div className="flex flex-wrap items-center gap-2 bg-answer-review-bg border-2 border-ink px-3 py-1.5 rounded-[4px]">
                 <span className="text-xs font-sans font-black text-semantic-error">تأكيد تصفير التقدم بالكامل؟</span>

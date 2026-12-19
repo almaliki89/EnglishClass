@@ -344,7 +344,12 @@ function MainAppContent() {
     let isCancelled = false;
 
     async function syncOnLogin() {
-      if (user && user.authProvider !== 'guest' && user.uid !== prevUserIdRef.current) {
+      if (
+        user &&
+        user.authProvider !== 'guest' &&
+        user.authProvider !== 'student-profile' &&
+        user.uid !== prevUserIdRef.current
+      ) {
         prevUserIdRef.current = user.uid;
         const cloudData = await loadStudentFromCloud(user.uid);
         if (isCancelled) return;
@@ -407,7 +412,7 @@ function MainAppContent() {
       isInitialMount.current = false;
       return;
     }
-    if (user && user.authProvider !== 'guest') {
+    if (user && user.authProvider !== 'guest' && user.authProvider !== 'student-profile') {
       saveStudentToCloud(studentState);
     }
   }, [studentState, user]);
@@ -549,6 +554,28 @@ function MainAppContent() {
       throw new Error("لا توجد إجابات قابلة للتحقق في هذه المحاولة.");
     }
 
+    if (user?.authProvider === 'student-profile') {
+      const correctCount = (record.answers || []).filter((answer) => answer.isCorrect).length;
+      const totalQuestions = Math.max(record.answers?.length || 0, 1);
+      const earnedXp = correctCount * 15;
+      setStudentState((prev) => {
+        const existingResults = prev.examResults || [];
+        if (existingResults.some((item) => item.id === record.id)) {
+          return prev;
+        }
+        const nextState: StudentState = {
+          ...prev,
+          xp: prev.xp + earnedXp,
+          totalQuestionsCorrect: prev.totalQuestionsCorrect + correctCount,
+          totalQuestionsAttempted: prev.totalQuestionsAttempted + totalQuestions,
+          examResults: [record, ...existingResults].slice(0, 30),
+        };
+        saveStudentState(nextState);
+        return nextState;
+      });
+      return;
+    }
+
     const response = await submitExamResultToServer({
       examId: record.examId,
       grade,
@@ -583,8 +610,8 @@ function MainAppContent() {
     saveStudentState(INITIAL_STUDENT_STATE);
   };
 
-  // Explicit entry choice: visitors may continue as guests, or authenticate with Google/email.
-  // No curriculum route is rendered until the visitor chooses one of these options.
+  // Explicit student entry using Name + School + Grade only.
+  // No curriculum route is rendered until the student enters these details.
   if (authLoading) {
     return <RouteLoadingFallback />;
   }
@@ -592,9 +619,18 @@ function MainAppContent() {
   if (!user) {
     return (
       <AuthGate
-        onSuccessfulAuth={(name, grade) => {
-          if (name) handleUpdateStudentName(name);
-          if (grade) handleSelectGrade(grade);
+        onSuccessfulAuth={(name, grade, schoolName) => {
+          setSelectedGrade(grade);
+          setStudentState((prev) => {
+            const nextState: StudentState = {
+              ...prev,
+              name: name || prev.name,
+              schoolName: schoolName || prev.schoolName,
+              selectedGrade: grade,
+            };
+            saveStudentState(nextState);
+            return nextState;
+          });
           navigate('/', { replace: true });
         }}
       />
