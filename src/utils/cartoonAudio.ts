@@ -23,15 +23,23 @@ function getAudioContext(): AudioContext | null {
 
 export function isSoundEnabled(): boolean {
   if (typeof window === 'undefined') return true;
-  const stored = localStorage.getItem('omega_sound_fx_enabled');
-  if (stored !== null) return stored === 'true';
+  try {
+    const stored = window.localStorage.getItem('omega_sound_fx_enabled');
+    if (stored !== null) return stored === 'true';
+  } catch {
+    // Storage may be blocked in private mode or in-app browsers.
+  }
   return soundEnabled;
 }
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
   if (typeof window !== 'undefined') {
-    localStorage.setItem('omega_sound_fx_enabled', String(enabled));
+    try {
+      window.localStorage.setItem('omega_sound_fx_enabled', String(enabled));
+    } catch {
+      // Storage may be blocked in private mode or in-app browsers.
+    }
   }
 }
 

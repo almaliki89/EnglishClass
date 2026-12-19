@@ -92,33 +92,84 @@ export const INITIAL_STUDENT_STATE: StudentState = {
   bookmarks: []
 };
 
+const VALID_GRADES = [
+  'third-intermediate',
+  'fourth-preparatory',
+  'fifth-preparatory',
+  'sixth-preparatory',
+] as const;
+
 export function loadStudentState(): StudentState {
   try {
     const data = localStorage.getItem(STORAGE_KEY);
     if (data) {
       const parsed = JSON.parse(data);
-      const today = new Date().toISOString().split('T')[0];
-      
-      // Calculate daily streak accurately
-      if (parsed.lastActiveDate && parsed.lastActiveDate !== today) {
-        const last = new Date(parsed.lastActiveDate);
-        const current = new Date(today);
-        const diffDays = Math.round((current.getTime() - last.getTime()) / (1000 * 3600 * 24));
-        if (diffDays === 1) {
-          parsed.streakDays = (parsed.streakDays || 1) + 1;
-        } else if (diffDays > 1) {
-          parsed.streakDays = 1;
-        }
-        parsed.lastActiveDate = today;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return INITIAL_STUDENT_STATE;
       }
 
-      return { 
-        ...INITIAL_STUDENT_STATE, 
+      const today = new Date().toISOString().split('T')[0];
+      let streakDays = typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
+        ? Math.max(1, parsed.streakDays)
+        : 1;
+      let lastActiveDate = typeof parsed.lastActiveDate === 'string' && parsed.lastActiveDate
+        ? parsed.lastActiveDate
+        : today;
+
+      // Calculate daily streak accurately
+      if (lastActiveDate !== today) {
+        const last = new Date(lastActiveDate);
+        const current = new Date(today);
+        if (!Number.isNaN(last.getTime())) {
+          const diffDays = Math.round((current.getTime() - last.getTime()) / (1000 * 3600 * 24));
+          if (diffDays === 1) {
+            streakDays += 1;
+          } else if (diffDays > 1) {
+            streakDays = 1;
+          }
+        }
+        lastActiveDate = today;
+      }
+
+      const selectedGrade = VALID_GRADES.includes(parsed.selectedGrade)
+        ? parsed.selectedGrade
+        : INITIAL_STUDENT_STATE.selectedGrade;
+
+      return {
+        ...INITIAL_STUDENT_STATE,
         ...parsed,
+        name: typeof parsed.name === 'string' && parsed.name.trim()
+          ? parsed.name
+          : INITIAL_STUDENT_STATE.name,
+        schoolName: typeof parsed.schoolName === 'string' ? parsed.schoolName : undefined,
+        selectedGrade,
+        xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, parsed.xp) : 0,
+        streakDays,
+        lastActiveDate,
+        totalQuestionsAttempted:
+          typeof parsed.totalQuestionsAttempted === 'number' && Number.isFinite(parsed.totalQuestionsAttempted)
+            ? Math.max(0, parsed.totalQuestionsAttempted)
+            : 0,
+        totalQuestionsCorrect:
+          typeof parsed.totalQuestionsCorrect === 'number' && Number.isFinite(parsed.totalQuestionsCorrect)
+            ? Math.max(0, parsed.totalQuestionsCorrect)
+            : 0,
+        completedLessonIds: Array.isArray(parsed.completedLessonIds) ? parsed.completedLessonIds : [],
+        bookmarkedQuestionIds: Array.isArray(parsed.bookmarkedQuestionIds) ? parsed.bookmarkedQuestionIds : [],
+        unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+        answeredExercises:
+          parsed.answeredExercises && typeof parsed.answeredExercises === 'object' && !Array.isArray(parsed.answeredExercises)
+            ? parsed.answeredExercises
+            : {},
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+        examResults: Array.isArray(parsed.examResults) ? parsed.examResults : [],
         gradeLastVisitedLessonMap: {
           ...INITIAL_STUDENT_STATE.gradeLastVisitedLessonMap,
-          ...(parsed.gradeLastVisitedLessonMap || {})
-        }
+          ...(parsed.gradeLastVisitedLessonMap && typeof parsed.gradeLastVisitedLessonMap === 'object'
+            ? parsed.gradeLastVisitedLessonMap
+            : {}),
+        },
       };
     }
   } catch (e) {

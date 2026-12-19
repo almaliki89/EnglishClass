@@ -196,8 +196,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
-    if (auth.currentUser) {
-      firebaseSignOut(auth).catch(() => undefined);
+    try {
+      if (auth.currentUser) {
+        firebaseSignOut(auth).catch(() => undefined);
+      }
+    } catch {
+      // Ignore if Firebase Auth is unavailable in restricted browsers.
     }
     setLoading(false);
   }, [isE2EMode]);

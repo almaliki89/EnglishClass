@@ -6,10 +6,7 @@ import { auth } from '../lib/firebase';
  * In browser production, retrieves the current authenticated user's Firebase ID token.
  */
 export async function getAuthHeaders(options: { asAdmin?: boolean } = {}): Promise<Record<string, string>> {
-  const isE2EMode = typeof window !== 'undefined' && (
-    import.meta.env.VITE_E2E_MODE === 'true' || 
-    localStorage.getItem('e2e_mode') === 'true'
-  );
+  const isE2EMode = import.meta.env.VITE_E2E_MODE === 'true';
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
